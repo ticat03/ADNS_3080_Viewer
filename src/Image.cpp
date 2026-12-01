@@ -85,7 +85,7 @@ bool Image::start_serial() {
 
     // Show standby image
     cv::Mat standby_img = cv::imread(std::string(ASSET_DIR) + "/standby.jpeg", cv::IMREAD_GRAYSCALE);
-    print_image_and_check_input(standby_img);
+    print_image_and_check_input(standby_img, 6.7);
 
     return false;
 }
@@ -97,8 +97,8 @@ void Image::find_first_pixel() {
     while (!frame_ready) {
         // read pixels until we obtain the first pixel
         sp_blocking_read(port, &first_pixel, 1, 200);
-        if (first_pixel && 0b01000000) {
-            frame.data[0] = (first_pixel && 0b00111111);
+        if (first_pixel && 0b11000000) {
+            frame.data[0] = (first_pixel & 0b00111111);
             break;
         }
     }
@@ -110,22 +110,40 @@ void Image::read_image() {
     if (frame_ready) { // If we just read the first pixel
         // Read the remaining 899 pixels
         sp_blocking_read(port, frame.data + 1, WIN_SIZE * WIN_SIZE - 1, 1000);
+        // Mask the pixels
+        for (int n = 0; n < WIN_SIZE * WIN_SIZE; n++) {
+            frame.data[n] = (frame.data[n] & 0b00111111);
+        }
         // Bring max brightness up to 255
         frame.convertTo(frame, -1, 255.0 / 63.0);
+        // Reset flag
         frame_ready = false;
     } else {
         // Read the 900 pixels
         sp_blocking_read(port, frame.data, WIN_SIZE * WIN_SIZE, 1000);
+        // Mask the pixels
+        for (int n = 0; n < WIN_SIZE * WIN_SIZE; n++) {
+            frame.data[n] = (frame.data[n] & 0b00111111);
+        }
         // Bring max brightness up to 255
         frame.convertTo(frame, -1, 255.0 / 63.0);
     }
 }
 
 // Function to print an image in the OpenCV Window, and receive keyboard input
-bool Image::print_image_and_check_input(cv::Mat img) {
+bool Image::print_image_and_check_input(cv::Mat img, double theta) {
     // Scale up the image
     cv::Mat big;
     cv::resize(img, big, cv::Size(), SCALE, SCALE, cv::INTER_NEAREST);
+    // Insert text box with value of the theta estimation
+    cv::putText(big, 
+            "Theta: " + std::to_string(theta),  // Text
+            cv::Point(5, WIN_SIZE * SCALE - 5), // Coordinates (origin in the bottom-left corner)
+            cv::FONT_HERSHEY_COMPLEX_SMALL,     // Font
+            1.0,                                // Scale
+            cv::Scalar(255,255,255),            // BGR Color
+            1,                                  // Line Thickness
+            cv:: LINE_AA);                      // Anti-alias
     // Show the scaled image
     cv::imshow(window_name, big);
     // Obtain keyboard input

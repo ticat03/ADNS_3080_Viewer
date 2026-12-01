@@ -10,16 +10,16 @@
 
 class Image {
 private:
-    struct sp_port *port;
     bool frame_ready;
     std::string window_name;
 public:
+    struct sp_port *port;
     cv::Mat frame;
     Image();
     bool start_serial();
     void find_first_pixel();
     void read_image();
-    bool print_image_and_check_input(cv::Mat img);
+    bool print_image_and_check_input(cv::Mat img, double theta);
 };
 
 #endif
