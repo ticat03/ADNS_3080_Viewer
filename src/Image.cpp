@@ -76,7 +76,7 @@ bool Image::start_serial() {
                 check(sp_set_dtr(port, SP_DTR_ON));
                 check(sp_set_rts(port, SP_RTS_ON));
 
-                printf("Serial port successfully opened and configured");
+                printf("Serial port successfully opened and configured.\n");
 
                 return true;
             }
@@ -85,13 +85,14 @@ bool Image::start_serial() {
 
     // Show standby image
     cv::Mat standby_img = cv::imread(std::string(ASSET_DIR) + "/standby.jpeg", cv::IMREAD_GRAYSCALE);
-    print_image_and_check_input(standby_img, 6.7);
+    print_image_and_check_input(standby_img);
 
     return false;
 }
 
 // Function to find the first pixel
 void Image::find_first_pixel() {
+    printf("Finding the first pixel...\n");
     uint8_t first_pixel = 0;
 
     while (!frame_ready) {
@@ -99,8 +100,10 @@ void Image::find_first_pixel() {
         sp_blocking_read(port, &first_pixel, 1, 200);
         if (first_pixel && 0b11000000) {
             frame.data[0] = (first_pixel & 0b00111111);
+            printf("Found the first pixel.\n");
             break;
         }
+        cv::pollKey();
     }
     frame_ready = true;
 }
@@ -131,21 +134,44 @@ void Image::read_image() {
 }
 
 // Function to print an image in the OpenCV Window, and receive keyboard input
-bool Image::print_image_and_check_input(cv::Mat img, double theta) {
+bool Image::print_image_and_check_input(cv::Mat img, bool print_jpg, double theta) {
     // Scale up the image
     cv::Mat big;
     cv::resize(img, big, cv::Size(), SCALE, SCALE, cv::INTER_NEAREST);
-    // Insert text box with value of the theta estimation
-    cv::putText(big, 
-            "Theta: " + std::to_string(theta),  // Text
-            cv::Point(5, WIN_SIZE * SCALE - 5), // Coordinates (origin in the bottom-left corner)
-            cv::FONT_HERSHEY_COMPLEX_SMALL,     // Font
-            1.0,                                // Scale
-            cv::Scalar(255,255,255),            // BGR Color
-            1,                                  // Line Thickness
-            cv:: LINE_AA);                      // Anti-alias
+
+    if (!print_jpg) {
+        // Still trying to figure out how to orient the image correctly
+        // cv::Mat flipped;
+        // cv::transpose(big, flipped);
+        // big = flipped.clone();
+        // cv::flip(flipped, big, 1);
+
+        // Insert text box with value of the theta estimation
+        cv::putText(big, 
+                "Theta: " + std::to_string(theta),  // Text
+                cv::Point(5, WIN_SIZE * SCALE - 5), // Coordinates (origin in the bottom-left corner)
+                cv::FONT_HERSHEY_COMPLEX_SMALL,     // Font
+                1.0,                                // Scale
+                cv::Scalar(255,255,255),            // BGR Color
+                1,                                  // Line Thickness
+                cv:: LINE_AA);                      // Anti-alias
+        
+        // Print the active zone
+        double theta_reduced = theta * M_PI / 180.0;
+        if (theta < 0) {
+            theta_reduced += M_PI_2;
+        }
+        uint8_t active_dim = floor(sqrt(2) * WIN_SIZE / (2 * cos(M_PI_4 - theta_reduced)) + 0.5);
+        uint8_t corner = (WIN_SIZE - active_dim) / 2;
+        cv::rectangle(big,
+                    cv::Point(corner * SCALE, corner * SCALE),
+                    cv::Point((corner + active_dim) * SCALE, (corner + active_dim) * SCALE),
+                    cv::Scalar(255),
+                    cv::LINE_8);
+    }
     // Show the scaled image
     cv::imshow(window_name, big);
+    
     // Obtain keyboard input
     if (cv::pollKey() == 27) {
         return true;

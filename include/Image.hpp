@@ -19,7 +19,7 @@ public:
     bool start_serial();
     void find_first_pixel();
     void read_image();
-    bool print_image_and_check_input(cv::Mat img, double theta);
+    bool print_image_and_check_input(cv::Mat img, bool print_jpg = true, double theta = 0.0);
 };
 
 #endif

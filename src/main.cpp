@@ -33,9 +33,10 @@ int main()
         theta_estim = std::strtod(line.c_str(), &end);
         line.clear();
         // Print the sensor frame and theta value to the screen
-        input_result = img.print_image_and_check_input(img.frame, theta_estim);
+        input_result = img.print_image_and_check_input(img.frame, false, theta_estim);
         // If the "Esc" key was pressed, exit the program
         if (input_result) {
+            sp_free_port(img.port);
             break;
         }
     }
