@@ -1,44 +1,75 @@
-#include "Image.hpp"
+#include <QtWidgets>
+#include "ADNS3080.hpp"
 
-using namespace std;
-
-
-int main()
+int main(int argc, char *argv[])
 {
-    // Variables
-    Image img;
-    double theta_estim = 0.0;
-    std::string line;
-    char c;
-    bool input_result = false;
+    QApplication app(argc, argv);
 
-    // Keep trying to open the serial port
-    while (!img.start_serial()) {};
+    QWidget window;
+    window.setWindowTitle("ADNS-3080 Viewer");
+    //window.resize(800, 600);
 
-    // Wait for a first pixel
-    img.find_first_pixel();
+    QTabWidget tab(&window);
+    QVBoxLayout windowLayout(&window);
+    windowLayout.addWidget(&tab);
+    windowLayout.setSizeConstraint(QLayout::SetFixedSize);
+    QWidget tab1, tab2;
+    tab.addTab(&tab1, "Live Feed");
+    tab.addTab(&tab2, "Tab 2");
 
-    // Loop
-    while (true) {
-        // Read sensor frame
-        img.read_image();
-        // Read theta estimation
-        sp_blocking_read(img.port, &c, 1, 1000);
-        while (c != '\n') {
-            line += c;
-            sp_blocking_read(img.port, &c, 1, 1000);
-        }
-        // Convert the read value from string to double
-        char* end = nullptr;
-        theta_estim = std::strtod(line.c_str(), &end);
-        line.clear();
-        // Print the sensor frame and theta value to the screen
-        input_result = img.print_image_and_check_input(img.frame, false, theta_estim);
-        // If the "Esc" key was pressed, exit the program
-        if (input_result) {
-            sp_free_port(img.port);
-            break;
-        }
-    }
+    // Tab 1
+    QLabel label;
+    QLabel imageLabel;
+    QPushButton button("Button");
+    QPixmap image(ASSET_DIR "/standby.jpeg");
+
+    imageLabel.setPixmap(
+        image.scaled(
+            400, 400,
+            Qt::KeepAspectRatio,
+            Qt::FastTransformation
+        )
+    );
+    imageLabel.setAlignment(Qt::AlignCenter);
+
+    QVBoxLayout verticalLayout(&tab1);
+    verticalLayout.addWidget(&imageLabel);
+    verticalLayout.addWidget(&label);
+    verticalLayout.addWidget(&button);
+
+    // Tab 2
+    QVBoxLayout topLayout(&tab2);
+    QSlider slider(Qt::Horizontal);
+    QSpinBox spin;
+
+    slider.setRange(0, 100);
+    spin.setReadOnly(true);
+
+    QHBoxLayout horizontalLayout;
+    horizontalLayout.addWidget(&slider);
+    horizontalLayout.addWidget(&spin);
+
+    topLayout.addLayout(&horizontalLayout);
+
+    QObject::connect(&slider, &QAbstractSlider::valueChanged, &spin, &QSpinBox::setValue);
+    slider.setValue(40);
+
+    // Sensor
+    ADNS3080 sensor;
+    QObject::connect(&sensor, &ADNS3080::frameReady, &imageLabel, [&](const QImage &img) {
+        imageLabel.setPixmap(QPixmap::fromImage(img));
+        label.setText("Theta: " + QString::number(sensor.theta, 'f', 2));
+    });
+
+    // Try to open the serial port every second until it works
+    QTimer retry;
+    QObject::connect(&retry, &QTimer::timeout, [&]() {
+        if (sensor.start_serial())
+            retry.stop();
+    });
+    retry.start(1000);
+
+    window.show();
+
+    return app.exec();
 }
-
