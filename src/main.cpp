@@ -13,52 +13,65 @@ int main(int argc, char *argv[])
     QVBoxLayout windowLayout(&window);
     windowLayout.addWidget(&tab);
     windowLayout.setSizeConstraint(QLayout::SetFixedSize);
+    
     QWidget tab1, tab2;
     tab.addTab(&tab1, "Live Feed");
-    tab.addTab(&tab2, "Tab 2");
+    tab.addTab(&tab2, "Pattern Extraction");
 
-    // Tab 1
-    QLabel label;
-    QLabel imageLabel;
-    QPushButton button("Button");
+    // Tab 1 - Live Feed
+    QLabel labelThetaTab1("Theta: ");
+    QLabel labelFPS("FPS: ");
+    QLabel ImgLabel;
     QPixmap image(ASSET_DIR "/standby.jpeg");
 
-    imageLabel.setPixmap(
+    ImgLabel.setPixmap(
         image.scaled(
             400, 400,
             Qt::KeepAspectRatio,
             Qt::FastTransformation
         )
     );
-    imageLabel.setAlignment(Qt::AlignCenter);
+    ImgLabel.setAlignment(Qt::AlignCenter);
 
-    QVBoxLayout verticalLayout(&tab1);
-    verticalLayout.addWidget(&imageLabel);
-    verticalLayout.addWidget(&label);
-    verticalLayout.addWidget(&button);
+    // Main Layout - Left: Feed, Right: Values
+    QHBoxLayout HLayoutTab1(&tab1);
+    HLayoutTab1.addWidget(&ImgLabel);
 
-    // Tab 2
-    QVBoxLayout topLayout(&tab2);
-    QSlider slider(Qt::Horizontal);
-    QSpinBox spin;
+    // Values Layout
+    QVBoxLayout VLayoutTab1;
+    VLayoutTab1.addWidget(&labelThetaTab1);
+    VLayoutTab1.addWidget(&labelFPS);
+    HLayoutTab1.addLayout(&VLayoutTab1);
 
-    slider.setRange(0, 100);
-    spin.setReadOnly(true);
+    // Tab 2 - Pattern Extraction
+    QLabel labelThetaTab2("Theta: ");
+    QLabel labelX("X: ");
+    QLabel labelY("Y: ");
+    QLabel rotImgLabel;
+    QLabel TorusLabel;
 
-    QHBoxLayout horizontalLayout;
-    horizontalLayout.addWidget(&slider);
-    horizontalLayout.addWidget(&spin);
+    // Main Layout - Left: Rotated Feed + gradients and result, Right: DeBruijn Torus
+    QHBoxLayout HLayoutTab2(&tab2);
+    
+    // Rotated Live Feed Layout
+    QVBoxLayout VLayoutTab2;
+    VLayoutTab2.addWidget(&labelThetaTab2);
+    
+    QHBoxLayout HLayout2Tab2;
+    HLayout2Tab2.addWidget(&labelX);
+    HLayout2Tab2.addWidget(&labelY);
+    VLayoutTab2.addLayout(&HLayout2Tab2);
 
-    topLayout.addLayout(&horizontalLayout);
+    HLayoutTab2.addLayout(&VLayoutTab2);
 
-    QObject::connect(&slider, &QAbstractSlider::valueChanged, &spin, &QSpinBox::setValue);
-    slider.setValue(40);
+    HLayoutTab2.addWidget(&TorusLabel);
 
     // Sensor
     ADNS3080 sensor;
-    QObject::connect(&sensor, &ADNS3080::frameReady, &imageLabel, [&](const QImage &img) {
-        imageLabel.setPixmap(QPixmap::fromImage(img));
-        label.setText("Theta: " + QString::number(sensor.theta, 'f', 2));
+    QObject::connect(&sensor, &ADNS3080::frameReady, &ImgLabel, [&](const QImage &img) {
+        ImgLabel.setPixmap(QPixmap::fromImage(img));
+        labelThetaTab1.setText("Theta: " + QString::number(sensor.theta, 'f', 2));
+        labelThetaTab2.setText("Theta: " + QString::number(sensor.theta, 'f', 2));
     });
 
     // Try to open the serial port every second until it works
